@@ -1,0 +1,61 @@
+name: MCP Server CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+        cache: "pip"
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e ".[dev]"
+        playwright install --with-deps chromium
+        
+    - name: Lint with Ruff
+      run: |
+        # Stop the build if there are Python syntax errors or undefined names
+        ruff check src tests --select=E9,F63,F7,F82 --target-version=py311
+        # Exit-zero treats all errors as warnings
+        ruff check src tests --exit-zero
+        
+    - name: Test with pytest
+      run: |
+        pytest tests/ -v
+        
+    - name: Functional Verificaton (Run Script)
+      run: |
+        # Run the self-contained functional test script
+        python run_functional_tests.py
+
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      
+    - name: Build Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        push: false
+        tags: mcp-unified-server:latest
