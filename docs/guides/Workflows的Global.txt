@@ -1,0 +1,120 @@
+# Workflows 全局規則
+版本: 4.5 | 更新: 2026-01-10 | 工作流程: 10 個 (Hybrid L5 Edition)
+
+---
+
+## 第一部分：認知架構 (Cognitive Architecture)
+
+核心循環: Sequential Thinking (Think) → Smart Cycle (Act/Check) → Smart Debug (Fix)
+
+1. **Sequential Thinking**: 認知引擎，負責高階規劃與決策 (Plan)。
+2. **Smart Cycle**: 智慧循環引擎，負責 Audit/Plan/Execute 的標準作業 (Act/Check)。
+3. **Smart Debug**: 智慧除錯引擎，負責分析 Traceback 並產生 Shadow Fix (Fix)。
+
+**TRC-V 階段:**
+- **T (Task)**: 任務分解 (Smart Cycle: manage_mission)
+- **R (Reference)**: 參考與檢索 (Memory/Search)
+- **C (Code)**: 編碼實作 (Shadow Protocol)
+- **V (Verify)**: 驗證測試 (Smart Debug enabled)
+
+---
+
+## 第二部分：10 個標準工作流程 (Hybrid L5)
+
+### /plan - 認知規劃 [複雜任務必用]
+1. `sequential_thinking()` - 分析目標、識別風險
+2. `memory_tool(action="read"|"search")` - 檢索歷史
+3. `smart_cycle_tool(action="manage_mission", type="create")` - 建立任務
+4. `smart_cycle_tool(action="audit_project")` - (Optional) 掃描現狀
+
+### /feature - 功能開發
+1. `sequential_thinking()` - 規劃實作路徑
+2. `project_tool(action="config")` - 確認環境
+3. `git_tool(action="branch", branch_name="feat/xxx")` - 切換分支
+4. `smart_cycle_tool(action="execute_cycle", action="implement")` - 迭代開發 (使用 Shadow Protocol)
+5. `quality_tool(action="style")` + `quality_tool(action="test")` - 驗證
+
+### /mega-refactor - 大型重構
+1. `database_tool(action="backup")` - 備份
+2. `git_tool(action="commit", message="chore: backup")` - 提交快照
+3. `smart_cycle_tool(action="execute_mega_cycle", focus=["quality","style","test"], auto_fix=True)`
+   - *Note: Mega Cycle now auto-triggers Smart Debug on test failures.*
+4. `quality_tool(action="test")` + `inspector_tool(action="health")` - 驗證
+
+### /bugfix - 缺陷修復 (Smart Debug Enhanced)
+1. `smart_debug_tool(action="analyze_error", error_text="...")` - 根因分析
+2. `sequential_thinking(is_revision=True)` - 假設驗證
+3. `smart_debug_tool(action="create_fix", target_file="...", new_content="...")` - 建立 Shadow Fix
+4. `smart_cycle_tool(action="execute_cycle", action="verify")` - 驗證 Fix
+5. `git_tool(action="smart_commit")` - 提交
+
+### /db-maintain - 資料庫維護
+1. `database_tool(action="backup")` - 備份 [P0]
+2. `database_tool(action="optimize")` - VACUUM/WAL 優化
+3. `database_tool(action="schema")` - 驗證結構
+4. `database_tool(action="migration_status")` - 檢查遷移狀態
+
+### /browser-auto - 瀏覽器自動化
+1. `browser_tool(action="navigate", url="...")` - 開啟頁面
+2. `browser_tool(action="dom")` - 分析結構
+3. `browser_tool(action="click"|"type")` - 互動
+4. `browser_tool(action="screenshot")` - 留存證據
+
+### /health - 系統檢查
+1. `inspector_tool(action="health")` - 檢查 Lag (應 < 0.1s)
+2. `inspector_tool(action="logs", show_hanging=True)` - 懸掛請求
+3. `inspector_tool(action="loop_guard")` - 死循環檢測
+
+### /emergency - 緊急處理 [P0 最高優先]
+1. `inspector_tool(action="health")` - 確認系統狀態
+2. `database_tool(action="backup")` - 緊急備份
+3. `inspector_tool(action="logs", show_hanging=True)` - 找問題請求
+4. 快速止血 (手動修復或 /rollback)
+5. `memory_tool(action="write", category="incident")` - 記錄事件
+
+### /release - 版本發布
+1. `quality_tool(action="test")` - 全量測試通過
+2. `version_tool(action="current")` - 確認當前版本
+3. `version_tool(action="bump", part="patch/minor/major")` - 升級版本
+4. `version_tool(action="changelog")` - 生成變更日誌
+5. `git_tool(action="commit", message="release: vX.Y.Z")` - 提交發佈
+
+### /rollback - 回滾恢復 [P0]
+1. `git_tool(action="branch", branch_name="main")` - 切換到穩定分支
+2. `database_tool(action="rollback", migration_id=...)` - 資料庫回滾
+3. `database_tool(action="restore", confirm=True)` - 資料恢復
+4. `quality_tool(action="test")` - 驗證回滾成功
+
+---
+
+## 第三部分：流程選擇
+
+**P0 緊急:**
+- 系統崩潰/異常 → `/emergency`
+- 需要恢復 → `/rollback`
+- 系統卡頓 → `/health`
+
+**P1 常規:**
+- 複雜任務 → `/plan`
+- 功能開發 → `/feature`
+- 大規模重構 → `/mega-refactor`
+- 錯誤修復 → `/bugfix`
+- UI 測試 → `/browser-auto`
+
+**P2 維護:**
+- 資料庫效能 → `/db-maintain`
+
+---
+
+## 第四部分：L5 完成標準
+
+任務標記 **Completed** 前必須:
+1. **Cognitive**: `sequential_thinking` 結論與實作一致。
+2. **Standard**: 嚴格遵守 Shadow Protocol (副本開發 → 驗證 → 置換)。
+3. **Tests**: `quality_tool(action="test")` 全部通過，覆蓋率 > 75%。
+4. **Resilience**: Smart Debug 未偵測到高風險問題。
+5. **Data**: 資料庫操作前已備份。
+
+---
+
+結語: 認知引導，Shadow 開發，智慧循環。

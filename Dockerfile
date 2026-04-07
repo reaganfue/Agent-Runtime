@@ -1,44 +1,74 @@
-# 使用官方 Python 輕量版映像檔
-FROM python:3.11-slim
+# ═══════════════════════════════════════════
+# Agent Runtime MCP v4.0 — Docker Image
+# ═══════════════════════════════════════════
+# 輕量級 MCP Server 容器，支援 stdio 模式。
+#
+# Build:
+#   docker build -t agent-runtime-mcp .
+#
+# Run (stdio mode):
+#   docker run -i agent-runtime-mcp
+#
+# Run with custom runtime/:
+#   docker run -i -v ./my-runtime:/app/runtime agent-runtime-mcp
+# ═══════════════════════════════════════════
 
-# 設定環境變數
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# Build Stage
+FROM python:3.11-slim AS builder
 
-# 設定工作目錄
 WORKDIR /app
 
-# 安裝系統依賴 (Playwright 需要)
-# 這裡安裝基本的構建工具和 Playwright 依賴
-RUN apt-get update && apt-get install -y \
-    curl \
-    git \
-    build-essential \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# 複製專案依賴文件
-COPY pyproject.toml .
+# 安裝依賴（分層快取）
+COPY pyproject.toml ./
+RUN pip install --user --no-cache-dir \
+    "mcp>=1.0.0" \
+    "pydantic>=2.0" \
+    "pydantic-settings>=2.0" \
+    "pyyaml>=6.0" \
+    "structlog>=24.0" \
+    "aiosqlite>=0.19" \
+    "rich>=13.0"
 
-# 安裝 Python 依賴
-RUN pip install --upgrade pip && \
-    pip install -e ".[dev]"
+# Runtime Stage
+FROM python:3.11-slim AS runtime
 
-# 安裝 Playwright 瀏覽器
-RUN playwright install --with-deps chromium
+# 安全：非 root 使用者
+RUN groupadd -r mcp && useradd -r -g mcp -d /app -s /sbin/nologin mcp
 
-# 複製源碼
+WORKDIR /app
+
+# Copy installed packages from builder
+COPY --from=builder /root/.local /root/.local
+ENV PATH=/root/.local/bin:$PATH
+
+# 複製原始碼
 COPY src/ src/
-COPY launcher.py .
-COPY run_functional_tests.py .
+COPY runtime/ runtime/
+COPY data/ data/
+COPY launcher.py ./
 
-# 創建非 root 用戶以提高安全性
-RUN useradd -m mcpuser && chown -R mcpuser:mcpuser /app
-USER mcpuser
+# 建立必要目錄
+RUN mkdir -p data/audits data/memory data/migrations logs \
+    runtime/agents/_custom runtime/policies/_custom runtime/workflows/_custom \
+    && chown -R mcp:mcp /app
 
-# 暴露端口 (雖然 MCP 通常使用 stdio，但也可能通過 SSE/HTTP 運作)
-# EXPOSE 8000
+# 切換到非 root
+USER mcp
 
-# 預設啟動命令 (stdio 模式)
-CMD ["python", "-m", "src.server", "--stdio"]
+# 環境變數
+ENV MCP_SERVER_MODE=production \
+    PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+# 健康檢查
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "from src.bootstrap import RuntimeInitializer; r = RuntimeInitializer().health_check(); exit(0 if r.healthy else 1)"
+
+# 預設啟動指令（stdio 模式）
+ENTRYPOINT ["python", "-m", "src.server", "--stdio"]

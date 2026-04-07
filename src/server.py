@@ -16,15 +16,13 @@ Usage:
 ###
 # 核心模組
 import argparse
-import sys
-from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
 from src import __version__
-from src.config import get_config, AppConfig
+from src.config import get_config
 from src.security import SecurityContext
-from src.connection import register_connection, get_connection_stats
+from src.connection import register_connection
 from src.utils import configure_logging, get_logger
 
 ###
@@ -32,6 +30,7 @@ from src.utils import configure_logging, get_logger
 ###
 # 初始化日誌
 logger = get_logger(__name__)
+
 
 # 建立全域 FastMCP 實例
 config = get_config()
@@ -52,14 +51,97 @@ def register_all_tools() -> int:
         註冊的工具總數
     """
     from src.tools import register_all_tools as auto_register
+    from src.plugins.loader import PluginLoader
     
     config = get_config()
     stats = auto_register(mcp, config)
+    
+    # 載入 Plugins (Phase 5)
+    loader = PluginLoader(mcp)
+    
+    # 暴露給 Policy Engine 使用
+    from src.plugins import set_global_loader
+    set_global_loader(loader)
+    
+    plugin_count = loader.load_all()
+    if plugin_count > 0:
+        stats["plugins"] = plugin_count
     
     total = sum(stats.values())
     logger.info("all_tools_registered", stats=stats, total=total)
     
     return total
+
+
+###
+# [Hello Handshake]
+###
+def _register_hello_tool(mcp_instance: FastMCP) -> None:
+    """
+    Phase 4 T4.3 — 註冊 Hello Handshake 工具。
+
+    MCP 連接時客戶端可調用此工具取得 Server 完整能力 profile。
+    """
+    import json
+
+    @mcp_instance.tool()
+    async def hello() -> str:
+        """Server 自我介紹 — 回傳完整能力 profile。
+
+        MCP 連接後第一個調用的工具，提供 Server 名稱、版本、
+        可用 Agent、Policy、Workflow、Primary Tools 和功能標記。
+        """
+        from src.tools import get_tool_tier_summary, ToolTier
+
+        profile = {
+            "name": "Agent Runtime MCP",
+            "version": __version__,
+            "runtime_version": "4.0",
+            "capabilities": {
+                "coaching_mode": True,
+                "hot_reload": True,
+                "audit_trail": True,
+                "trc_vm_framework": True,
+                "semantic_routing": True,
+                "tiered_delivery": True,
+            },
+        }
+
+        # Agent / Policy / Workflow 清單（從 runtime 載入）
+        try:
+            from src.runtime.parser import MarkdownBehaviorParser
+            parser = MarkdownBehaviorParser()
+            manifest = parser.scan_all()
+            profile["agents"] = [
+                {"name": a.name, "display_name": a.display_name or a.name}
+                for a in manifest.agents.values()
+            ]
+            profile["policies"] = [
+                {"name": p.name, "scope": p.scope}
+                for p in manifest.policies.values()
+            ]
+            profile["workflows"] = [
+                {"name": w.name, "steps": len(w.steps)}
+                for w in manifest.workflows.values()
+            ]
+        except Exception:
+            profile["agents"] = []
+            profile["policies"] = []
+            profile["workflows"] = []
+
+        # 工具層級摘要
+        try:
+            tier_summary = get_tool_tier_summary()
+            profile["tools"] = tier_summary
+        except Exception:
+            profile["tools"] = {}
+
+        return json.dumps(
+            {"status": "success", "action": "hello", "data": profile},
+            ensure_ascii=False,
+            indent=2,
+            default=str,
+        )
 
 
 ###
@@ -69,21 +151,45 @@ def register_all_tools() -> int:
 def run_server_stdio() -> None:
     """
     以 stdio 模式運行伺服器。
-    
+
     此模式用於 MCP 客戶端（如 Cursor、VS Code、Antigravity）連接。
     """
     configure_logging()
-    
+
     logger.info(
         "server_starting",
         name=config.server.name,
         version=__version__,
         mode="stdio",
     )
-    
+
+    # Phase 6: Zero-Config 自動引導
+    try:
+        from src.bootstrap import RuntimeInitializer
+        boot_report = RuntimeInitializer().boot()
+        if boot_report.healthy:
+            logger.info(
+                "bootstrap_complete",
+                boot_time_ms=boot_report.boot_time_ms,
+                checks_passed=boot_report.passed_checks,
+                actions=len(boot_report.actions),
+            )
+        else:
+            logger.warning(
+                "bootstrap_degraded",
+                errors=boot_report.errors,
+                warnings=boot_report.warnings,
+            )
+    except Exception as e:
+        logger.warning("bootstrap_skipped", error=str(e))
+
     tool_count = register_all_tools()
-    logger.info("server_ready", tools_registered=tool_count)
-    
+
+    # Phase 4: Hello Handshake — 註冊 Server Profile 工具
+    _register_hello_tool(mcp)
+
+    logger.info("server_ready", tools_registered=tool_count + 1)
+
     # 註冊連線
     conn = register_connection(client_name="MCP Client", protocol="stdio")
     logger.info(
@@ -138,10 +244,19 @@ def run_test_mode() -> None:
     feature_table.add_column("工具數量")
     
     features = [
-        ("數據庫 (Database)", config.features.database, 5),
-        ("瀏覽器 (Browser)", config.features.browser, 16),
-        ("基礎設施 (Infrastructure)", config.features.infrastructure, 5),
-        ("調試 (Debugging)", config.features.debugging, 4),
+        ("數據庫 (Database)", config.features.database, 1),
+        ("瀏覽器 (Browser)", config.features.browser, 1),
+        ("專案管理 (Project)", config.features.infrastructure, 1),
+        ("日誌 (Log)", config.features.debugging, 1),
+        ("品質 (Quality)", config.features.quality, 1),
+        ("Git", config.features.git, 1),
+        ("搜尋 (Search)", config.features.search, 1),
+        ("智慧循環 (Smart Cycle)", config.features.iteration, 1),
+        ("記憶 (Memory)", config.features.memory, 1),
+        ("版本 (Version)", config.features.version_control, 1),
+        ("診斷 (Inspector)", config.features.inspector, 1),
+        ("認知 (Cognitive)", config.features.sequential_thinking, 1),
+        ("優化 (Optimization)", True, 5),
     ]
     
     total_tools = 0
@@ -155,14 +270,14 @@ def run_test_mode() -> None:
     
     # 安全性狀態
     ctx = SecurityContext.from_config()
-    console.print(f"\n[bold]安全性狀態:[/bold]")
+    console.print("\n[bold]安全性狀態:[/bold]")
     console.print(f"  權限等級: {ctx.permission_level.name}")
     console.print(f"  已認證: {'✓' if ctx.is_authenticated else '✗'}")
     console.print(f"  專案範圍: {ctx.allowed_projects or '無限制'}")
     
-    console.print(f"\n[bold green]✓ 測試完成[/bold green]")
+    console.print("\n[bold green]✓ 測試完成[/bold green]")
     console.print(f"  共 {total_tools} 個工具已就緒")
-    console.print(f"\n使用 [cyan]python -m src.server --stdio[/cyan] 啟動伺服器")
+    console.print("\n使用 [cyan]python -m src.server --stdio[/cyan] 啟動伺服器")
 
 
 ###

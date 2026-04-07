@@ -1,0 +1,104 @@
+# MCP 工具優先使用規則 v3.0
+版本: 3.0 | 更新: 2026-01-08 | 工具總數: 72
+
+---
+
+## 第一章：核心原則
+
+1. Cognitive First - 任務必須先用 sequential_thinking 規劃
+2. MCP Native - MCP 工具優先於內建工具（有日誌追蹤）
+3. Verification - 代碼變更後必須 run_tests
+4. Data Safety - 資料庫操作前必須 backup_db
+
+---
+
+## 第二章：72 個工具分類
+
+資料庫 (11): 1-5,54-60 - execute_sql, backup_db, migration_apply 等
+瀏覽器 (16): 6-21 - navigate_page, click, take_screenshot 等
+專案管理 (5): 22-26 - get_project_config, list_project_files 等
+日誌調試 (5): 27-31 - get_logs, analyze_error 等
+程式碼分析 (7): 32-35,50-53 - validate_code_style, run_tests, security_scan 等
+版本控制 (5): 36-40 - commit_changes, view_diff 等
+搜尋替換 (2): 41-42 - search_in_files, replace_in_files
+迭代管理 (4): 43-46 - manage_mission, execute_mega_cycle 等
+記憶系統 (3): 47-49 - read_memory, write_memory, search_memory
+版本發布 (2): 61-62 - get_current_version, bump_version
+認知思考 (3): 63-65 - sequential_thinking, reset_thinking_session 等
+系統診斷 (7): 66-72 - mcp_ping, get_system_health, detect_loop_pattern 等
+
+---
+
+## 第三章：場景優先順序
+
+A. 規劃任務: sequential_thinking → manage_mission → query_mission
+B. 理解專案: get_project_config → list_project_files → get_environment_info
+C. 資料庫查詢: get_database_schema → execute_sql
+D. 資料庫寫入: backup_db → execute_sql_write (先備份!)
+E. 資料庫遷移: migration_status → migration_apply
+F. 程式碼分析: analyze_dependencies → complexity_analysis → security_scan
+G. 品質檢查: validate_code_style → run_tests
+H. 版本控制: view_diff → commit_changes
+I. 批量修改: replace_in_files(dry_run=True) → 確認 → 執行
+J. 大規模重構: execute_mega_cycle (一鍵品質迭代)
+K. 瀏覽器測試: navigate_page → 互動 → take_screenshot
+L. 系統異常: mcp_ping → get_system_health → detect_loop_pattern
+M. 日誌調試: get_logs → analyze_error
+N. 知識管理: read_memory → write_memory
+
+---
+
+## 第四章：TRC-V 開發流程
+
+Phase 0 (Task):
+- sequential_thinking() - 分解任務
+- manage_mission("create") - 建立追蹤
+- get_project_config() - 確認環境
+
+Phase 1 (Reference):
+- search_in_files() - 搜尋現有邏輯
+- read_memory() - 讀取歷史決策
+- analyze_dependencies() - 分析影響範圍
+
+Phase 2 (Code):
+- backup_db() - 先備份
+- replace_in_files(dry_run=True) - 預覽
+- validate_code_style() - 風格檢查
+
+Phase 3 (Verify):
+- run_tests() - 測試
+- get_system_health() - 系統健康
+- commit_changes() - 提交
+
+---
+
+## 第五章：安全協議
+
+1. 資料庫: 執行 DROP/TRUNCATE 前必須 backup_db
+2. 批量替換: 必須先 dry_run=True 預覽
+3. 錯誤處理: 遇 Traceback 先 analyze_error，禁止盲修
+4. 遷移: 執行前必須 migration_status 確認狀態
+5. 循環檢測: 懷疑無限循環用 detect_loop_pattern
+
+---
+
+## 第六章：72 工具索引
+
+01-05 資料庫核心: execute_sql, execute_sql_write, get_database_schema, generate_types, create_table
+06-21 瀏覽器: navigate_page, take_screenshot, get_dom_tree, click, fill_form, press_key, hover, drag, upload_file, get_console_logs, monitor_network, performance_audit, new_page, list_pages, select_page, close_page
+22-26 專案: get_project_config, get_environment_info, read_env_file, write_env_file, list_project_files
+27-31 日誌: get_logs, analyze_error, read_log_file, add_log, profile_execution
+32-35 品質: validate_code_style, get_coding_standard, run_tests, analyze_dependencies
+36-40 Git: commit_changes, view_diff, switch_branch, get_commit_history, generate_changelog
+41-42 搜尋: search_in_files, replace_in_files
+43-46 迭代: manage_mission, execute_cycle, query_mission, execute_mega_cycle
+47-49 記憶: read_memory, write_memory, search_memory
+50-53 分析: security_scan, complexity_analysis, dead_code_finder, analyze_dependencies_graph
+54-60 資料庫維護: backup_db, restore_db, optimize_db, migration_status, migration_apply, migration_rollback, export_data
+61-62 版本: get_current_version, bump_version
+63-65 認知: sequential_thinking, reset_thinking_session, get_thinking_summary
+66-72 診斷: mcp_ping, diagnose_stdout, test_response_format, list_loaded_tools, get_system_health, check_request_logs, detect_loop_pattern
+
+---
+
+結語: 複雜問題 → 先思考(63) → 再規劃(43) → 後執行

@@ -29,7 +29,7 @@ _STUB_MODE = True
 class Updater:
     def __init__(self):
         self.current_version = "3.2.0"
-        self.update_url = "https://api.github.com/repos/unified-mcp/server/releases/latest"
+        self.update_url = "https://api.github.com/repos/reaganfue/Agent-Runtime/releases/latest"
 
     async def check_for_updates(self) -> Dict[str, Any]:
         """

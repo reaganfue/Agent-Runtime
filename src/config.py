@@ -4,8 +4,12 @@ MCP 伺服器配置管理模組
 使用 Pydantic Settings 管理環境變數與功能開關。
 """
 
+###
+# [Imports]
+###
 from functools import lru_cache
 from typing import Literal
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,7 +36,7 @@ class ServerConfig(BaseSettings):
         extra="ignore",
     )
     
-    name: str = Field(default="unified-mcp-server", description="伺服器名稱")
+    name: str = Field(default="agent-runtime-mcp", description="伺服器名稱")
     server_mode: Literal["development", "production"] = Field(
         default="development", 
         alias="MCP_SERVER_MODE",
@@ -68,13 +72,29 @@ class FeatureFlags(BaseSettings):
     infrastructure: bool = Field(default=True, description="基礎設施工具組開關")
     debugging: bool = Field(default=True, description="調試工具組開關")
     quality: bool = Field(default=True, description="品質管控工具組開關")
-    search: bool = Field(default=True, description="搜尋工具組開關") # Phase 7: Search Enhancements
+    search: bool = Field(default=True, description="搜尋工具組開關") # Phase 7: 搜尋增強
     git: bool = Field(default=True, description="Git 工具組開關")
-    iteration: bool = Field(default=True, description="迭代管理工具組開關") # Phase 8: Iteration Management
+    iteration: bool = Field(default=True, description="迭代管理工具組開關") # Phase 8: 迭代管理
     memory: bool = Field(default=True, description="記憶體管理工具組開關")
     # Phase B 新增功能
     advanced_analysis: bool = Field(default=True, description="進階分析工具組開關")
     database_maintenance: bool = Field(default=True, description="資料庫維護工具組開關")
+    migration: bool = Field(default=True, description="資料庫遷移工具組開關")
+    export: bool = Field(default=True, description="資料匯出工具組開關")
+    # Phase 17: 版本控制
+    version_control: bool = Field(default=True, description="版本控制工具組開關")
+    # Phase 19: 順序思考
+    sequential_thinking: bool = Field(default=True, description="順序思考認知工具開關")
+    
+    # Phase 3.5: Smart Debug
+    smart_debug: bool = Field(default=True, description="智慧除錯工具組開關")
+    
+    # Phase 8: Optimization Habits
+    optimization: bool = Field(default=True, description="L5優化工具組開關")
+    skills: bool = Field(default=True, description="Agent Skills 主動注入機制開關")
+    
+    # 診斷工具
+    inspector: bool = Field(default=True, description="MCP Inspector 診斷工具開關")
 
 
 class DatabaseConfig(BaseSettings):
@@ -93,7 +113,7 @@ class DatabaseConfig(BaseSettings):
     )
     
     url: str = Field(
-        default="sqlite:///./data/local.db",
+        default_factory=lambda: f"sqlite:///{(get_data_dir() / 'local.db').as_posix()}",
         description="數據庫連接 URL"
     )
 
@@ -147,7 +167,7 @@ class LogConfig(BaseSettings):
         description="輸出格式"
     )
     log_dir: str = Field(
-        default="./logs",
+        default_factory=lambda: str(get_log_dir()),
         description="日誌存放目錄"
     )
 
@@ -198,6 +218,30 @@ class SmartCycleConfig(BaseSettings):
     commit_prefix: str = Field(default="[AI-Cycle]", description="自動提交前綴")
 
 
+from src.storage import get_app_root, get_log_dir, get_data_dir  # noqa: E402
+
+class SystemConfig(BaseSettings):
+    """
+    系統基礎配置。
+    """
+    model_config = SettingsConfigDict(
+        env_prefix="MCP_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+    
+    project_root: str = Field(
+        default_factory=lambda: str(get_app_root()), 
+        description="專案根目錄",
+        validate_default=True
+    )
+    
+    @property
+    def root_path(self) -> "Path":
+        return Path(self.project_root)
+
+
 class AppConfig(BaseSettings):
     """
     應用程式統一配置入口。
@@ -205,6 +249,7 @@ class AppConfig(BaseSettings):
     整合所有子配置模組，提供單一存取點。
     """
     
+    system: SystemConfig = Field(default_factory=SystemConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
     features: FeatureFlags = Field(default_factory=FeatureFlags)
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
@@ -212,19 +257,16 @@ class AppConfig(BaseSettings):
     log: LogConfig = Field(default_factory=LogConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     smart_cycle: SmartCycleConfig = Field(default_factory=SmartCycleConfig)
+    
+    def model_post_init(self, __context):
+        """初始化後處理。"""
+        # 路徑已透過 default_factory 動態設定，此處保留供未來擴充
+        pass
 
 
 @lru_cache
 def get_config() -> AppConfig:
     """
     獲取應用程式配置（帶快取）。
-    
-    Returns:
-        AppConfig: 完整的應用程式配置實例
-    
-    Example:
-        >>> config = get_config()
-        >>> print(config.server.name)
-        'unified-mcp-server'
     """
     return AppConfig()
