@@ -1,0 +1,19 @@
+
+name: "sample_plugin"
+version: "2.0.0"
+description: "完整範例外掛，展示 Plugin System 的核心能力：多工具定義、輸入驗證、錯誤處理。"
+entry_point: "main.py"
+
+# 權限聲明
+# 每個權限項目需說明 scope（範圍）與 reason（原因）。
+# 若外掛不需要任何系統資源，使用 scope: "none"。
+#
+# 支援的 scope 值（由 Policy Engine 解讀）：
+#   none        — 無系統資源存取
+#   filesystem  — 讀寫本地檔案
+#   network     — 對外 HTTP 請求
+#   database    — 存取資料庫連線
+#   browser     — 控制瀏覽器實例
+permissions:
+  - scope: "none"
+    reason: "此範例外掛只做純計算，不存取任何系統資源"
