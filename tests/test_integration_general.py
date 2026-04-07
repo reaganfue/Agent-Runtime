@@ -1,4 +1,8 @@
+# Verify Integration_General (Migration 20260111)
 
+###
+# [Imports]
+###
 import asyncio
 import json
 import logging
@@ -16,6 +20,10 @@ from src.tools import register_all_tools
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("IntegrationTest")
 
+
+###
+# [Module Constants]
+###
 EXPECTED_TOOLS = {
     # database
     "execute_sql", "execute_sql_write", "get_database_schema", "generate_types", "create_table",
@@ -38,7 +46,7 @@ EXPECTED_TOOLS = {
     "manage_mission", "execute_cycle", "query_mission", "execute_mega_cycle",
     # memory
     "read_memory", "write_memory", "search_memory",
-    # logger (unified-mcp)
+    # logger (agent-runtime-mcp)
     "add_log"
 }
 

@@ -1,8 +1,12 @@
+# Verify Core_Server (Migration 20260111)
 """
 伺服器整合測試
 =============
 """
 
+###
+# [Imports]
+###
 import pytest
 from pathlib import Path
 
@@ -27,7 +31,7 @@ class TestServerConfig:
         """測試預設配置值。"""
         config = AppConfig()
         
-        assert config.server.name == "unified-mcp-server"
+        assert config.server.name == "agent-runtime-mcp"
         assert config.server.server_mode == "development"
         assert config.server.read_only is False
         

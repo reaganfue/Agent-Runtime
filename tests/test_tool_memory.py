@@ -1,9 +1,13 @@
+# Verify Tool_Memory (Migration 20260111)
 """
 Memory 模組單元測試
 ==================
 測試記憶系統的讀寫與搜尋功能。
 """
 
+###
+# [Imports]
+###
 import pytest
 import sys
 import json
